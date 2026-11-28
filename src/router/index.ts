@@ -6,6 +6,7 @@ import ExamsView from "../views/ExamsView.vue";
 import SettingsView from "../views/SettingsView.vue";
 import StyleSettings from "../views/settings/StyleSettings.vue";
 import PresetSettings from "../views/settings/PresetSettings.vue";
+import DisplaySettings from "../views/settings/DisplaySettings.vue";
 
 const routes = [
   { path: "/", name: "home", component: HomeView },
@@ -15,6 +16,7 @@ const routes = [
   { path: "/settings", name: "settings", component: SettingsView },
   { path: "/style", name: "style", component: StyleSettings },
   { path: "/style/presets", name: "presets", component: PresetSettings },
+  { path: "/display", name: "display", component: DisplaySettings },
 ];
 
 const router = createRouter({

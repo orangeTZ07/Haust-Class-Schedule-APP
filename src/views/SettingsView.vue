@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import { ArrowLeft, ChevronRight, Menu, Palette } from "@lucide/vue";
+import { ArrowLeft, ChevronRight, Menu, Palette, Type } from "@lucide/vue";
 import GridSettings from "./settings/GridSettings.vue";
 import UpdateSettings from "./settings/UpdateSettings.vue";
 import SideBar from "@/components/layout/SideBar.vue";
 import FeatureCoach from "@/components/coach/FeatureCoach.vue";
 import { presetList, useTheme } from "@/composables/useTheme";
+import { useDisplayFonts } from "@/composables/useDisplayFonts";
 import { isSettingsCoachTarget } from "@/utils/featureCoach";
 import { useFeatureCoach } from "@/composables/useFeatureCoach";
 
 const SIDEBAR_WIDTH = 280;
 const router = useRouter();
 const { currentPresetId } = useTheme();
+const { summary: fontSummary } = useDisplayFonts();
 const {
   coachStep,
   coachPhase,
@@ -82,6 +84,17 @@ onMounted(() => {
         <div class="entry-value">
           {{ presetList.find(p => p.id === currentPresetId)?.name || '自定义' }}
         </div>
+        <ChevronRight :size="18" class="entry-arrow" />
+      </div>
+
+      <!-- 字号单独一页：四类文字各自一档，和配色是两件事 -->
+      <div class="entry-card" @click="router.push('/display')">
+        <Type :size="20" stroke-width="1.5" class="entry-icon" />
+        <div class="entry-text">
+          <div class="entry-title">课表显示设置</div>
+          <div class="entry-sub">课程名称、地点、教师、节次的文字大小</div>
+        </div>
+        <div class="entry-value">{{ fontSummary }}</div>
         <ChevronRight :size="18" class="entry-arrow" />
       </div>
 

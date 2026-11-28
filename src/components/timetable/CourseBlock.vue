@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import type { Course, CourseSchedule } from "@/types/course";
 import { useTheme } from "@/composables/useTheme";
 import { useCourses } from "@/composables/useCourses";
+import { useDisplayFonts } from "@/composables/useDisplayFonts";
 
 interface FloatingFrame {
   left: number;
@@ -17,6 +18,8 @@ interface FloatingFrame {
 
 const { themeConfig } = useTheme();
 const { periodConfig } = useCourses();
+/// 字号档位（设置 → 课表显示设置）：四类文字各自一格，卡片里每个选择器各自乘自己的变量。
+const { fontsEnlarged } = useDisplayFonts();
 
 const props = withDefaults(defineProps<{
   course: Course;
@@ -235,6 +238,10 @@ const locationText = computed(() => props.schedule.location || props.course.loca
 /// 教师和教室同理：教务导入时每一条活动各带各的老师（实测：数据库原理 6 位、前端开发技术 3 位），
 /// 课程级那一位是投票选出来的。长按展开时把这一格真正的老师显示出来，否则用户只能在编辑框里猜。
 const teacherText = computed(() => props.schedule.teacher || props.course.teacher || "");
+
+/// 只占一节课的卡片内容高度只有 34px（50px 行高 − 4px 缝 − 12px 内边距），放大字号后
+/// 放不下「名称两行 + 地点 + 节次」三行，只能裁字。宁可少一行：见样式里的 .is-text-enlarged。
+const isSinglePeriod = computed(() => (props.span || 1) === 1);
 </script>
 
 <template>
@@ -242,10 +249,13 @@ const teacherText = computed(() => props.schedule.teacher || props.course.teache
     ref="blockRef"
     class="course-block" 
     :data-schedule-id="schedule.id"
+    :data-span="span || 1"
     data-coach-course="true"
     :class="{
       'is-expanded': expanded,
       'is-dragging': isDragging,
+      'is-single-period': isSinglePeriod,
+      'is-text-enlarged': fontsEnlarged,
       'is-conflicting': (conflictCount || 0) > 1,
       'is-conflict-pair': (conflictCount || 0) === 2 && !isDragging && !floatingFrame,
       'is-conflict-rear': (conflictCount || 0) === 2 && (conflictIndex || 0) === 0 && !isDragging && !floatingFrame,
@@ -290,6 +300,8 @@ const teacherText = computed(() => props.schedule.teacher || props.course.teache
   border: var(--theme-card-border-width) solid color-mix(in srgb, var(--theme-card-border-color) 40%, transparent);
   border-radius: var(--theme-card-border-radius);
   padding: 6px 7px 6px 9px;
+  /* 这是地点/教师行 0.9em 的基准，**不要**在这里乘字号倍率：那会把四类文字绑在一起，
+     而设置页里它们是四个独立的档位。倍率各自写在 .course-name / .course-info / .course-period 上。 */
   font-size: clamp(9px, 2.5vw, 11px); /* 响应式基础字号 */
   line-height: 1.3;
   overflow: hidden;
@@ -435,7 +447,9 @@ const teacherText = computed(() => props.schedule.teacher || props.course.teache
 
 .course-name {
   font-weight: 700;
-  font-size: inherit;
+  /* 名称自己一个档位（--fs-course-name）。不能写 inherit：inherit 等于把名称绑到卡片基础
+     字号上，而地点/教师行是 0.9em 挂在同一个基础字号下的，四类文字就再也分不开了。 */
+  font-size: calc(clamp(9px, 2.5vw, 11px) * var(--fs-course-name, 1));
   color: var(--theme-body-text);
   margin-bottom: 3px;
   overflow: hidden;
@@ -453,13 +467,15 @@ const teacherText = computed(() => props.schedule.teacher || props.course.teache
 
 .is-expanded .course-name {
   -webkit-line-clamp: unset;
-  font-size: clamp(11px, 3.5vw, 14px); /* 展开态响应式字号 */
+  /* 展开态的尺寸是另一组 clamp，倍率要再乘一次，否则「折叠时生效、点开详情后字号不跟着变」。 */
+  font-size: calc(clamp(11px, 3.5vw, 14px) * var(--fs-course-name, 1));
   margin-bottom: 8px;
   line-height: 1.4;
 }
 
 .course-info {
-  font-size: 0.9em;
+  /* 地点行一个档位（--fs-course-location）。0.9em 的基准是上面的卡片字号，不受名称倍率影响。 */
+  font-size: calc(0.9em * var(--fs-course-location, 1));
   color: var(--theme-body-text);
   opacity: 0.8;
   overflow: hidden;
@@ -468,6 +484,12 @@ const teacherText = computed(() => props.schedule.teacher || props.course.teache
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+/* 教师行原本没有自己的规则，完全继承上面那条 0.9em —— 那样调教师会连地点一起动。
+   单独一条、写在后面（同级选择器后者胜出），两项才真正独立。 */
+.course-info.course-teacher {
+  font-size: calc(0.9em * var(--fs-course-teacher, 1));
 }
 
 .conflict-tag {
@@ -513,9 +535,14 @@ const teacherText = computed(() => props.schedule.teacher || props.course.teache
 }
 
 .loc-icon {
-  font-size: 8px;
+  /* 图标跟着自己那一行走：文字放大而图标不动的话，📍 会缩成一个小点。 */
+  font-size: calc(8px * var(--fs-course-location, 1));
   opacity: 0.7;
   flex-shrink: 0;
+}
+
+.course-teacher .loc-icon {
+  font-size: calc(8px * var(--fs-course-teacher, 1));
 }
 
 /* The flex container's own text-overflow never reached the text (it is an anonymous flex item), so a
@@ -534,7 +561,11 @@ const teacherText = computed(() => props.schedule.teacher || props.course.teache
 }
 
 .is-expanded .loc-icon {
-  font-size: 10px;
+  font-size: calc(10px * var(--fs-course-location, 1));
+}
+
+.is-expanded .course-teacher .loc-icon {
+  font-size: calc(10px * var(--fs-course-teacher, 1));
 }
 
 /* ── 已经上过的课 ────────────────────────────────────────────────────────────
@@ -583,7 +614,7 @@ const teacherText = computed(() => props.schedule.teacher || props.course.teache
 }
 
 .course-period {
-  font-size: 9px;
+  font-size: calc(9px * var(--fs-course-period, 1));
   font-weight: 500;
   color: var(--theme-body-text);
   opacity: 0.5;
@@ -594,8 +625,23 @@ const teacherText = computed(() => props.schedule.teacher || props.course.teache
 }
 
 .is-expanded .course-period {
-  font-size: 10px;
+  font-size: calc(10px * var(--fs-course-period, 1));
   opacity: 0.7;
   margin-top: 8px;
+}
+
+/* ── 1 节卡 + 放大字号：宁可少一行，也不裁字 ─────────────────────────────────
+   span=1 的卡片内容区只有 34px（50px 行高 − 4px 缝隙 − 12px 内边距）。130% 下光是
+   「名称一行 16.5px + 地点 15px + 节次 14px」就超过 45px，三行怎么排都放不下 —— 那就会
+   裁掉最下面那行的一半，字是断的。按需求里的优先级取舍：名称 P0、地点 P0、节次 P1；
+   而且节次本来就由格子的行位置和时间列说明着。所以这里把名称压到一行、暂不显示节次，
+   让两行 P0 信息都完整。100%（或只调小）时 .is-text-enlarged 不会出现，规则不生效。
+   展开态不套这条：那时卡片本身可滚动（见 .is-expanded 的 overflow-y），没有裁字的说法。 */
+.course-block.is-single-period.is-text-enlarged:not(.is-expanded) .course-name {
+  -webkit-line-clamp: 1;
+}
+
+.course-block.is-single-period.is-text-enlarged:not(.is-expanded) .course-period {
+  display: none;
 }
 </style>

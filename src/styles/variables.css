@@ -37,6 +37,14 @@
   --theme-accent: #333;
   --theme-on-accent: #fff;
 
+  /* 课表文字的字号倍率（设置 → 课表显示设置）。1 就是「和没这个功能时一样」。
+     四个变量由 useDisplayFonts 在启动时按用户的档位写进来；这里的 1 只是兜底，
+     保证任何组件在它跑之前渲染也不会算出非法值。 */
+  --fs-course-name: 1;
+  --fs-course-location: 1;
+  --fs-course-teacher: 1;
+  --fs-course-period: 1;
+
   /* System-bar insets. Always use these, never env(safe-area-inset-*) directly: inside the Android
      WebView the env() values are routinely 0, which left content under the status bar and the
      navigation bar. The native plugin writes the real sizes into --native-safe-*; env() still wins
